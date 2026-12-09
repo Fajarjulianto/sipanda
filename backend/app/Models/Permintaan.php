@@ -5,8 +5,10 @@ namespace App\Models;
 use App\Enums\JenisPermintaan;
 use App\Enums\PrioritasPermintaan;
 use App\Enums\StatusPermintaan;
+use App\Policies\PermintaanPolicy;
 use Database\Factories\PermintaanFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -40,6 +42,7 @@ use Illuminate\Support\Carbon;
     'prioritas',
     'status',
 ])]
+#[UsePolicy(PermintaanPolicy::class)]
 class Permintaan extends Model
 {
     /** @use HasFactory<PermintaanFactory> */

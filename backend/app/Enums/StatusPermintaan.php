@@ -22,4 +22,37 @@ enum StatusPermintaan: string
             self::Selesai => 'Selesai',
         };
     }
+
+    public function badge(): string
+    {
+        return match ($this) {
+            self::Diajukan => 'warning',
+            self::Diverifikasi => 'info',
+            self::Ditolak => 'danger',
+            self::Disetujui => 'primary',
+            self::Dikerjakan => 'secondary',
+            self::Selesai => 'success',
+        };
+    }
+
+    /**
+     * Perpindahan status yang diizinkan oleh workflow.
+     *
+     * @return array<int, self>
+     */
+    public function transisiDiizinkan(): array
+    {
+        return match ($this) {
+            self::Diajukan => [self::Diverifikasi, self::Ditolak],
+            self::Diverifikasi => [self::Disetujui],
+            self::Disetujui => [self::Dikerjakan],
+            self::Dikerjakan => [self::Selesai],
+            self::Ditolak, self::Selesai => [],
+        };
+    }
+
+    public function bisaBerpindahKe(self $tujuan): bool
+    {
+        return in_array($tujuan, $this->transisiDiizinkan(), true);
+    }
 }

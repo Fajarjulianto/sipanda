@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class TolakPermintaanRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()->can('tolak', $this->route('permintaan'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'catatan' => ['required', 'string', 'max:2000'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'catatan.required' => 'Alasan penolakan wajib diisi.',
+        ];
+    }
+}

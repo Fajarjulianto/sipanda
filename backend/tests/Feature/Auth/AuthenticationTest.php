@@ -1,77 +1,82 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Support\Facades\RateLimiter;
-use Laravel\Fortify\Features;
+use Illuminate\Support\Facades\Route;
 
 test('login screen can be rendered', function () {
-    $response = $this->get(route('login'));
-
-    $response->assertOk();
+    $this->get(route('login'))->assertOk();
 });
 
-test('users can authenticate using the login screen', function () {
-    $user = User::factory()->create();
+test('user can authenticate using username', function () {
+    $user = User::factory()->create(['username' => 'operator.test', 'password' => 'rahasia']);
 
     $response = $this->post(route('login.store'), [
-        'email' => $user->email,
-        'password' => 'password',
+        'login' => 'operator.test',
+        'password' => 'rahasia',
     ]);
 
-    $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $this->assertAuthenticatedAs($user);
+    $response->assertRedirect(route('dashboard'));
 });
 
-test('users with two factor enabled are redirected to two factor challenge', function () {
-    $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
-
-    Features::twoFactorAuthentication([
-        'confirm' => true,
-        'confirmPassword' => true,
-    ]);
-
-    $user = User::factory()->withTwoFactor()->create();
-
-    $response = $this->post(route('login'), [
-        'email' => $user->email,
-        'password' => 'password',
-    ]);
-
-    $response->assertRedirect(route('two-factor.login'));
-    $response->assertSessionHas('login.id', $user->id);
-    $this->assertGuest();
-});
-
-test('users can not authenticate with invalid password', function () {
-    $user = User::factory()->create();
+test('user can authenticate using email', function () {
+    $user = User::factory()->create(['email' => 'user@example.test', 'password' => 'rahasia']);
 
     $this->post(route('login.store'), [
-        'email' => $user->email,
-        'password' => 'wrong-password',
-    ]);
+        'login' => 'user@example.test',
+        'password' => 'rahasia',
+    ])->assertRedirect(route('dashboard'));
+
+    $this->assertAuthenticatedAs($user);
+});
+
+test('login fails with wrong password', function () {
+    User::factory()->create(['username' => 'salah', 'password' => 'benar']);
+
+    $this->post(route('login.store'), [
+        'login' => 'salah',
+        'password' => 'salah',
+    ])->assertSessionHasErrors('login');
 
     $this->assertGuest();
 });
 
-test('users can logout', function () {
+test('session id is regenerated after login', function () {
+    $user = User::factory()->create(['username' => 'regenerate', 'password' => 'rahasia']);
+
+    $this->get(route('login'));
+    $before = session()->getId();
+
+    $this->post(route('login.store'), [
+        'login' => 'regenerate',
+        'password' => 'rahasia',
+    ]);
+
+    expect(session()->getId())->not->toBe($before);
+});
+
+test('users can logout and session is invalidated', function () {
     $user = User::factory()->create();
 
     $response = $this->actingAs($user)->post(route('logout'));
 
-    $response->assertRedirect(route('home'));
-
+    $response->assertRedirect(route('login'));
     $this->assertGuest();
 });
 
-test('users are rate limited', function () {
+test('guest is redirected to login from internal pages', function () {
+    $this->get(route('dashboard'))->assertRedirect(route('login'));
+    $this->get(route('permintaan.index'))->assertRedirect(route('login'));
+});
+
+test('guest receives 401 when role middleware finds no user', function () {
+    Route::middleware(['web', 'peran:admin'])->get('/_cek-401', fn () => 'ok');
+
+    $this->get('/_cek-401')->assertUnauthorized();
+});
+
+test('authenticated user is redirected from login page', function () {
     $user = User::factory()->create();
 
-    RateLimiter::increment(md5('login'.implode('|', [$user->email, '127.0.0.1'])), amount: 5);
-
-    $response = $this->post(route('login.store'), [
-        'email' => $user->email,
-        'password' => 'wrong-password',
-    ]);
-
-    $response->assertTooManyRequests();
+    $this->actingAs($user)->get(route('login'))->assertRedirect(route('dashboard'));
 });
